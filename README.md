@@ -10,14 +10,29 @@ __A Home Assistant custom Integration for local handling of Tuya-based devices._
 
 ### Allow control without status
 
-This fork adds **LocalTuya > Configure > Allow control without status**.
-Select a product type to keep its devices available when the initial status
-request times out or returns no datapoints while the connection is open.
-The integration sends no restore commands or commands left over from an earlier
-connection. Sub-devices and devices with a sleep time are not affected.
-A cover shows its last known position or an unknown position until it reports.
-Timed positioning needs a known starting position. Clear the selection to
-restore the default behaviour.
+Some devices accept commands even when they fail to answer the initial status
+request. In **LocalTuya > Configure > Allow control without status**, select
+the affected product types. This applies to all devices with the same product
+key. Clear the selection to restore the default behaviour.
+
+If the connection stays open, Home Assistant can send commands from controls
+and automations. LocalTuya skips state restoration on that connection and
+discards commands left over from previous connections. A cover can show its
+last known position or an unknown position until it reports. Timed positioning
+requires a known starting position. A missing position does not mean closed.
+
+Before the first report, covers can use the command format from saved state
+or discovery. If neither is available, check the configured command set.
+For example, select **FZ, ZZ and STOP** for a motor that requires uppercase
+commands. No command is sent to detect the format.
+
+The fallback accepts a timeout, an explicit query rejection or a valid empty
+datapoint map. A malformed reply fails the connection attempt. A timeout can
+also mean the local key is wrong. Availability alone does not confirm that
+the device accepted a command.
+
+This option is off by default. It excludes sub-devices and devices with a
+configured sleep time. It cannot help devices that are offline.
 
 ### **Usage and setup [Documentation](https://xzetsubou.github.io/hass-localtuya/)**
 

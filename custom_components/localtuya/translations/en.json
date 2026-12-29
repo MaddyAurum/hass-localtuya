@@ -54,7 +54,7 @@
             },
             "control_without_status": {
                 "title": "Allow control without status",
-                "description": "Keep selected devices available if the connection stays open but no initial status arrives. Nothing is sent until you use a control.",
+                "description": "Keep selected devices available if the connection stays open but no initial status arrives. Controls and automations can still send commands.",
                 "data": {
                     "control_without_status": "Device types"
                 }

@@ -37,12 +37,12 @@ from .const import (
     CONF_LOCAL_KEY,
     CONF_NODE_ID,
     CONF_NO_CLOUD,
-    CONF_PRODUCT_KEY,
     CONF_TUYA_IP,
     DATA_DISCOVERY,
     DOMAIN,
     DeviceConfig,
     RESTORE_STATES,
+    control_product,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -86,12 +86,10 @@ class TuyaDevice(TuyaListener, ContextualLogger):
         self.sub_devices: dict[str, TuyaDevice] = {}
         self.subdevice_state = None
         self._fake_gateway = fake_gateway
-        product = device_config.get(CONF_PRODUCT_KEY)
+        product = control_product(device_config)
         self.allow_control_without_status = bool(
             product
             and not fake_gateway
-            and not self._device_config.node_id
-            and not self._device_config.sleep_time
             and product in entry.data.get(CONF_CONTROL_WITHOUT_STATUS, [])
         )
         self.control_without_status = False
@@ -269,7 +267,9 @@ class TuyaDevice(TuyaListener, ContextualLogger):
 
                 self.debug("Retrieving initial state")
                 try:
-                    status = await self._interface.status(cid=self._node_id)
+                    status = await self._interface.status(
+                        cid=self._node_id, strict=self.allow_control_without_status
+                    )
                 except TimeoutError:
                     if not self.allow_control_without_status:
                         raise
@@ -286,7 +286,9 @@ class TuyaDevice(TuyaListener, ContextualLogger):
                         "No initial status. Allowing control on the open connection."
                     )
                     self._dispatch_status()
-                elif status is None or (self.allow_control_without_status and not status):
+                elif status is None or (
+                    self.allow_control_without_status and not status
+                ):
                     raise Exception("Failed to retrieve status")
                 else:
                     self.status_updated(status)
@@ -371,6 +373,7 @@ class TuyaDevice(TuyaListener, ContextualLogger):
 
     async def abort_connect(self):
         """Abort the connect process to the interface[device]"""
+        self.control_without_status = False
         if self.is_subdevice:
             self._interface = None
             self._task_connect = None
@@ -640,6 +643,10 @@ class TuyaDevice(TuyaListener, ContextualLogger):
             # Fake gateways are only used to pass commands no need to update status.
             return
 
+        # Never enable restoration during the initial query, even if a push
+        # arrives before the reply.
+        if status and not self.is_connecting:
+            self.control_without_status = False
         self._last_update_time = time.monotonic()
         self._handle_event(self._status, status)
         self._status.update(status)
@@ -648,6 +655,7 @@ class TuyaDevice(TuyaListener, ContextualLogger):
     @callback
     def disconnected(self, exc=""):
         """Device disconnected."""
+        self.control_without_status = False
         if not self._interface:
             return
         self._interface = None
